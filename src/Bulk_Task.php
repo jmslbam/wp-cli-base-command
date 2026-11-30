@@ -249,17 +249,18 @@ trait Bulk_Task {
             return $assoc_args;
         }
 
-        $tax_terms = explode( ',', $assoc_args['terms'] );
+        $tax_terms = array_values( array_filter( array_map( 'trim', explode( ',', (string) $assoc_args['terms'] ) ), 'strlen' ) );
 
-        if ( is_array( $tax_terms ) && $tax_terms !== [] ) {
+        // An empty filter would make WP_Term_Query return every term, so stop instead.
+        if ( $tax_terms === [] ) {
+            \WP_CLI::error( '--terms is empty. Pass term IDs or slugs, e.g. --terms=12,34.' );
+        }
 
-            $only_integers = $this->array_contains_only_numbers( $tax_terms );
-
-            if($only_integers) {
-                $assoc_args['term_id'] = array_values($tax_terms); // id's
-            } else {
-                $assoc_args['slug'] = array_values($tax_terms); // slugs
-            }
+        if ( $this->array_contains_only_numbers( $tax_terms ) ) {
+            // WP_Term_Query has no 'term_id' argument; IDs go in 'include'.
+            $assoc_args['include'] = array_map( 'intval', $tax_terms );
+        } else {
+            $assoc_args['slug'] = $tax_terms;
         }
 
         unset( $assoc_args['terms'] );
